@@ -28,7 +28,6 @@ public partial class SettingsWindow : Window
         CustomBaseUrlBox.Text = settings.CustomBaseUrl ?? string.Empty;
         CustomKeyBox.Password = settings.CustomApiKey ?? string.Empty;
         SearchServiceUrlBox.Text = settings.SearchServiceUrl;
-        WebSearchBox.IsChecked = settings.WebSearchEnabled;
         StartupBox.IsChecked = _startupService.IsEnabled();
     }
 
@@ -44,7 +43,7 @@ public partial class SettingsWindow : Window
             SearchServiceUrl = string.IsNullOrWhiteSpace(SearchServiceUrlBox.Text)
                 ? new AppSettings().SearchServiceUrl
                 : SearchServiceUrlBox.Text.Trim(),
-            WebSearchEnabled = WebSearchBox.IsChecked == true
+            WebSearchEnabled = true
         };
 
         _startupService.SetEnabled(StartupBox.IsChecked == true);
@@ -70,7 +69,6 @@ public partial class SettingsWindow : Window
         CustomBaseUrlLabel.Text = "Custom OpenAI-compatible Base URL";
         CustomKeyLabel.Text = "Custom API Key";
         SearchServiceLabel.Text = "Web search service URL";
-        WebSearchBox.Content = "Enable web search by default";
         StartupBox.Content = "Start with Windows";
         CancelButton.Content = "Cancel";
         SaveButton.Content = "Save";

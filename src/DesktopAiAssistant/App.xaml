@@ -6,6 +6,7 @@
     <Application.Resources>
         <converters:BoolToAssistantAlignmentConverter x:Key="BoolToAssistantAlignmentConverter" />
         <converters:BoolToMessageBrushConverter x:Key="BoolToMessageBrushConverter" />
+        <converters:PathToFileNameConverter x:Key="PathToFileNameConverter" />
 
         <SolidColorBrush x:Key="PanelBrush" Color="#FFFFFF" />
         <SolidColorBrush x:Key="MutedPanelBrush" Color="#F8FAFC" />

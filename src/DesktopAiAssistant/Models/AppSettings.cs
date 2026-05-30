@@ -4,9 +4,11 @@ public sealed record AppSettings
 {
     public string Language { get; init; } = "zh-CN";
 
-    public double WindowWidth { get; init; } = 520;
+    public double WindowWidth { get; init; } = 420;
 
-    public double WindowHeight { get; init; } = 680;
+    public double WindowHeight { get; init; } = 540;
+
+    public string Theme { get; init; } = "dark";
 
     public double FloatingBallLeft { get; init; } = 24;
 

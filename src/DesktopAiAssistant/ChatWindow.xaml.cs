@@ -1,7 +1,9 @@
 using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using DesktopAiAssistant.Models;
 using DesktopAiAssistant.Services;
 using DesktopAiAssistant.Services.Ai;
@@ -15,6 +17,10 @@ public partial class ChatWindow : Window
 {
     private const int DefaultContextLimit = 128000;
     private const double AutoCompressThreshold = 0.92;
+    private const double DefaultCompactWindowWidth = 420;
+    private const double DefaultCompactWindowHeight = 540;
+    private const double MaxRestoredCompactWindowWidth = 680;
+    private const double MaxRestoredCompactWindowHeight = 820;
     private readonly LocalDatabase _database = new();
     private readonly SettingsService _settingsService;
     private readonly AttachmentFileExtractor _fileExtractor = new();
@@ -25,6 +31,7 @@ public partial class ChatWindow : Window
     private AppSettings _settings = new();
     private ChatSession? _currentSession;
     private bool _isEnglish;
+    private bool _isDarkTheme = true;
     private bool _isLoading;
     private int _contextLimit = DefaultContextLimit;
 
@@ -56,13 +63,17 @@ public partial class ChatWindow : Window
         {
             await _database.InitializeAsync();
             _settings = await _settingsService.GetSettingsAsync();
-            Width = Math.Max(MinWidth, _settings.WindowWidth);
-            Height = Math.Max(MinHeight, _settings.WindowHeight);
+            Width = RestoreCompactSize(_settings.WindowWidth, MinWidth, DefaultCompactWindowWidth, MaxRestoredCompactWindowWidth);
+            Height = RestoreCompactSize(_settings.WindowHeight, MinHeight, DefaultCompactWindowHeight, MaxRestoredCompactWindowHeight);
             _isEnglish = _settings.Language.StartsWith("en", StringComparison.OrdinalIgnoreCase);
+            _isDarkTheme = !_settings.Theme.Equals("light", StringComparison.OrdinalIgnoreCase);
             ApplyLanguage();
+            ApplyTheme();
             SelectProvider(_settings.SelectedProvider);
             await LoadSessionsAsync();
             await RefreshModelsAsync(showErrors: false);
+            UpdateModelBadge();
+            UpdatePromptPlaceholder();
         }
         finally
         {
@@ -255,14 +266,14 @@ public partial class ChatWindow : Window
 
     private async Task<WebSearchResponse?> MaybeSearchAsync(string prompt)
     {
-        if (!_settings.WebSearchEnabled || string.IsNullOrWhiteSpace(prompt))
+        if (string.IsNullOrWhiteSpace(prompt))
         {
             return null;
         }
 
         try
         {
-            return await _webSearchClient.SearchAsync(_settings.SearchServiceUrl, prompt, 5);
+            return await _webSearchClient.SearchAsync(_settings.SearchServiceUrl, prompt, 6);
         }
         catch
         {
@@ -280,7 +291,7 @@ public partial class ChatWindow : Window
             new()
             {
                 Role = AiChatRole.System,
-                Text = "You are Desktop AI Assistant. Answer concisely and clearly. If web search results are provided, cite source links."
+                Text = "You are Desktop AI Assistant in a compact floating desktop window. Answer in concise, high-density Markdown. Prefer scannable card-like structure: short headings, bullets, emoji when useful, tables for comparisons, and compact code blocks. Avoid long plain paragraphs. If web search results are provided, cite source links."
             }
         };
 
@@ -377,6 +388,73 @@ public partial class ChatWindow : Window
         await AddAttachmentsAsync();
     }
 
+    private void Header_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ButtonState != MouseButtonState.Pressed || HasInteractiveAncestor(e.OriginalSource as DependencyObject))
+        {
+            return;
+        }
+
+        try
+        {
+            DragMove();
+        }
+        catch (InvalidOperationException)
+        {
+            // The pointer can be released before WPF starts the drag operation.
+        }
+    }
+
+    private static bool HasInteractiveAncestor(DependencyObject? source)
+    {
+        while (source is not null)
+        {
+            if (source is ButtonBase or ComboBox or TextBox or ListBox)
+            {
+                return true;
+            }
+
+            source = VisualTreeHelper.GetParent(source);
+        }
+
+        return false;
+    }
+
+    private void MinimizeButton_Click(object sender, RoutedEventArgs e)
+    {
+        Hide();
+    }
+
+    private void CloseButton_Click(object sender, RoutedEventArgs e)
+    {
+        Hide();
+    }
+
+    private async void AttachmentButton_Click(object sender, RoutedEventArgs e)
+    {
+        await AddAttachmentsAsync();
+    }
+
+    private async void ThemeButton_Click(object sender, RoutedEventArgs e)
+    {
+        _isDarkTheme = !_isDarkTheme;
+        _settings = _settings with { Theme = _isDarkTheme ? "dark" : "light" };
+        await _settingsService.SaveThemeAsync(_settings.Theme);
+        ApplyTheme();
+    }
+
+    private async void HistoryToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        HistoryPane.Visibility = HistoryPane.Visibility == Visibility.Visible
+            ? Visibility.Collapsed
+            : Visibility.Visible;
+
+        if (HistoryPane.Visibility == Visibility.Visible)
+        {
+            await LoadSessionsAsync(SearchBox.Text is "搜索" or "Search" ? null : SearchBox.Text);
+        }
+    }
+
     private async Task AddAttachmentsAsync()
     {
         try
@@ -415,11 +493,6 @@ public partial class ChatWindow : Window
     {
         var extension = Path.GetExtension(path).ToLowerInvariant();
         return extension is ".png" or ".jpg" or ".jpeg" or ".webp";
-    }
-
-    private async void LanguageButton_Click(object sender, RoutedEventArgs e)
-    {
-        await ToggleLanguageAsync();
     }
 
     private async void SettingsButton_Click(object sender, RoutedEventArgs e)
@@ -527,12 +600,14 @@ public partial class ChatWindow : Window
         _settings = _settings with { SelectedProvider = GetSelectedProvider().ToString(), SelectedModel = null };
         await _settingsService.SaveSelectedProviderAsync(_settings.SelectedProvider);
         await RefreshModelsAsync(showErrors: true);
+        UpdateModelBadge();
     }
 
     private void ModelBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
         UpdateContextLimitFromModel();
         UpdateContextMeter();
+        UpdateModelBadge();
     }
 
     private async void RefreshModelsButton_Click(object sender, RoutedEventArgs e)
@@ -543,6 +618,7 @@ public partial class ChatWindow : Window
     private void PromptBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         UpdateContextMeter();
+        UpdatePromptPlaceholder();
     }
 
     private async void CompressContextButton_Click(object sender, RoutedEventArgs e)
@@ -567,6 +643,7 @@ public partial class ChatWindow : Window
         {
             ModelBox.Items.Add(_isEnglish ? "Set API key first" : "请先设置 API Key");
             ModelBox.SelectedIndex = 0;
+            UpdateModelBadge();
             return;
         }
 
@@ -578,6 +655,7 @@ public partial class ChatWindow : Window
             {
                 ModelBox.Items.Add(_isEnglish ? "No models returned" : "未获取到模型");
                 ModelBox.SelectedIndex = 0;
+                UpdateModelBadge();
                 return;
             }
 
@@ -601,11 +679,13 @@ public partial class ChatWindow : Window
             ModelBox.SelectedIndex = selectedIndex;
             UpdateContextLimitFromModel();
             UpdateContextMeter();
+            UpdateModelBadge();
         }
         catch (Exception ex)
         {
             ModelBox.Items.Add(_isEnglish ? "Cannot load models" : "无法获取模型列表");
             ModelBox.SelectedIndex = 0;
+            UpdateModelBadge();
             if (showErrors)
             {
                 ShowInfo((_isEnglish ? "Cannot load models: " : "无法获取模型列表：") + ex.Message);
@@ -644,16 +724,92 @@ public partial class ChatWindow : Window
     {
         Title = _isEnglish ? "Desktop AI Assistant" : "桌面AI助手";
         SubtitleText.Text = _isEnglish ? "Chats" : "对话";
-        NewChatButton.Content = _isEnglish ? "New" : "新会话";
+        NewChatButton.ToolTip = _isEnglish ? "New chat" : "新会话";
+        HistoryToggleButton.ToolTip = _isEnglish ? "History" : "历史";
+        AttachmentButton.ToolTip = _isEnglish ? "Attach files" : "添加文件";
+        ComposerAttachmentButton.ToolTip = _isEnglish ? "Attach files" : "添加文件";
+        SettingsButton.ToolTip = _isEnglish ? "Settings" : "设置";
+        ThemeButton.ToolTip = _isEnglish ? "Toggle light/dark theme" : "切换黑白主题";
         RenameChatButton.Content = _isEnglish ? "Rename" : "重命名";
-        RefreshModelsButton.Content = _isEnglish ? "Reload" : "刷新";
-        CompressContextButton.Content = _isEnglish ? "Compress context" : "压缩上下文";
+        RefreshModelsButton.ToolTip = _isEnglish ? "Reload models" : "刷新模型";
+        CompressContextButton.ToolTip = _isEnglish ? "Compress context" : "压缩上下文";
         ClearHistoryButton.Content = _isEnglish ? "Clear" : "清空记录";
-        SettingsButton.Content = _isEnglish ? "Settings" : "设置";
-        SendButton.Content = _isEnglish ? "Send" : "发送";
+        SendButton.ToolTip = _isEnglish ? "Send" : "发送";
         SearchBox.Text = _isEnglish ? "Search" : "搜索";
+        PromptPlaceholder.Text = _isEnglish ? "Ask anything..." : "问点什么...";
         UpdateChatTitle();
         UpdateContextMeter();
+        ApplyTheme();
+    }
+
+    private void ApplyTheme()
+    {
+        Tag = _isDarkTheme;
+        ThemeButton.Content = _isDarkTheme ? "☾" : "☀";
+        ThemeButton.ToolTip = _isEnglish
+            ? (_isDarkTheme ? "Dark theme" : "Light theme")
+            : (_isDarkTheme ? "深色模式" : "浅色模式");
+
+        if (_isDarkTheme)
+        {
+            SetBrush("WindowChromeBrush", "#111214");
+            SetBrush("ShellBrush", "#151618");
+            SetBrush("SidebarBrush", "#17181B");
+            SetBrush("CardBrush", "#1B1C20");
+            SetBrush("CardAltBrush", "#232428");
+            SetBrush("UserBubbleBrush", "#24262B");
+            SetBrush("AssistantBubbleBrush", "#17181B");
+            SetBrush("BorderQuietBrush", "#303238");
+            SetBrush("TextMainBrush", "#F4F4F5");
+            SetBrush("TextMutedBrush", "#9CA3AF");
+        }
+        else
+        {
+            SetBrush("WindowChromeBrush", "#F3F5F8");
+            SetBrush("ShellBrush", "#FFFFFF");
+            SetBrush("SidebarBrush", "#F6F7FA");
+            SetBrush("CardBrush", "#FFFFFF");
+            SetBrush("CardAltBrush", "#EEF2F7");
+            SetBrush("UserBubbleBrush", "#EEF2F8");
+            SetBrush("AssistantBubbleBrush", "#FFFFFF");
+            SetBrush("BorderQuietBrush", "#D9DEE8");
+            SetBrush("TextMainBrush", "#111827");
+            SetBrush("TextMutedBrush", "#667085");
+        }
+
+        UpdateModelBadge();
+        MessagesList.Items.Refresh();
+    }
+
+    private void UpdateModelBadge()
+    {
+        if (!IsLoaded && ProviderIconText is null)
+        {
+            return;
+        }
+
+        var brand = ModelBrandResolver.Resolve(GetSelectedProvider(), CleanModelId(ModelBox.SelectedItem?.ToString() ?? string.Empty));
+        ProviderIconText.Text = brand.Glyph;
+        ProviderIconText.ToolTip = brand.Name;
+        ModelBox.ToolTip = brand.Name;
+        SetBrush("AccentBrush", brand.AccentColor);
+    }
+
+    private void UpdatePromptPlaceholder()
+    {
+        if (!IsLoaded)
+        {
+            return;
+        }
+
+        PromptPlaceholder.Visibility = string.IsNullOrWhiteSpace(PromptBox.Text)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    private void SetBrush(string key, string color)
+    {
+        Resources[key] = (Brush)new BrushConverter().ConvertFromString(color)!;
     }
 
     private async void ChatWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -675,6 +831,13 @@ public partial class ChatWindow : Window
     private static string CleanModelId(string value)
     {
         return value.Replace(" [vision]", string.Empty, StringComparison.Ordinal).Trim();
+    }
+
+    private static double RestoreCompactSize(double saved, double minimum, double fallback, double maximum)
+    {
+        return double.IsNaN(saved) || double.IsInfinity(saved) || saved < minimum || saved > maximum
+            ? fallback
+            : saved;
     }
 
     private void UpdateContextLimitFromModel()
@@ -724,7 +887,7 @@ public partial class ChatWindow : Window
             return;
         }
 
-        ChatTitleText.Text = _currentSession?.Title ?? (_isEnglish ? "New chat" : "新会话");
+        ChatTitleText.Text = _currentSession?.Title ?? (_isEnglish ? "AI Assistant" : "AI 助手");
     }
 
     private void CompressContextInView()

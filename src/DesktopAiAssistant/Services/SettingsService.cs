@@ -10,6 +10,7 @@ public sealed class SettingsService
     private const string LanguageKey = "language";
     private const string WindowWidthKey = "window_width";
     private const string WindowHeightKey = "window_height";
+    private const string ThemeKey = "theme";
     private const string FloatingBallLeftKey = "floating_ball_left";
     private const string FloatingBallTopKey = "floating_ball_top";
     private const string SearchServiceUrlKey = "search_service_url";
@@ -46,6 +47,7 @@ public sealed class SettingsService
             Language = GetString(values, LanguageKey, defaults.Language),
             WindowWidth = GetDouble(values, WindowWidthKey, defaults.WindowWidth),
             WindowHeight = GetDouble(values, WindowHeightKey, defaults.WindowHeight),
+            Theme = GetString(values, ThemeKey, defaults.Theme),
             FloatingBallLeft = GetDouble(values, FloatingBallLeftKey, defaults.FloatingBallLeft),
             FloatingBallTop = GetDouble(values, FloatingBallTopKey, defaults.FloatingBallTop),
             SearchServiceUrl = GetString(values, SearchServiceUrlKey, defaults.SearchServiceUrl),
@@ -70,6 +72,7 @@ public sealed class SettingsService
                 KeyValuePair.Create<string, string?>(LanguageKey, NormalizeLanguage(settings.Language)),
                 KeyValuePair.Create<string, string?>(WindowWidthKey, FormatDouble(settings.WindowWidth)),
                 KeyValuePair.Create<string, string?>(WindowHeightKey, FormatDouble(settings.WindowHeight)),
+                KeyValuePair.Create<string, string?>(ThemeKey, NormalizeTheme(settings.Theme)),
                 KeyValuePair.Create<string, string?>(FloatingBallLeftKey, FormatDouble(settings.FloatingBallLeft)),
                 KeyValuePair.Create<string, string?>(FloatingBallTopKey, FormatDouble(settings.FloatingBallTop)),
                 KeyValuePair.Create<string, string?>(SearchServiceUrlKey, NormalizeSearchServiceUrl(settings.SearchServiceUrl)),
@@ -99,6 +102,11 @@ public sealed class SettingsService
                 KeyValuePair.Create<string, string?>(WindowHeightKey, FormatDouble(height))
             ],
             cancellationToken);
+    }
+
+    public Task SaveThemeAsync(string theme, CancellationToken cancellationToken = default)
+    {
+        return _database.SetSettingAsync(ThemeKey, NormalizeTheme(theme), cancellationToken);
     }
 
     public Task SaveFloatingBallPositionAsync(double left, double top, CancellationToken cancellationToken = default)
@@ -142,6 +150,9 @@ public sealed class SettingsService
 
     private static string NormalizeLanguage(string? language)
         => string.IsNullOrWhiteSpace(language) ? new AppSettings().Language : language.Trim();
+
+    private static string NormalizeTheme(string? theme)
+        => string.Equals(theme?.Trim(), "light", StringComparison.OrdinalIgnoreCase) ? "light" : "dark";
 
     private static string NormalizeSearchServiceUrl(string? url)
         => string.IsNullOrWhiteSpace(url) ? new AppSettings().SearchServiceUrl : url.Trim().TrimEnd('/');

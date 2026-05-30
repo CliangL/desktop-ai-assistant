@@ -32,7 +32,6 @@
             <TextBlock x:Name="SearchServiceLabel" Text="联网搜索服务地址" FontWeight="SemiBold" />
             <TextBox x:Name="SearchServiceUrlBox" Margin="0,6,0,12" />
 
-            <CheckBox x:Name="WebSearchBox" Content="默认启用联网搜索" Margin="0,0,0,12" />
             <CheckBox x:Name="StartupBox" Content="开机自启动" Margin="0,0,0,18" />
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
