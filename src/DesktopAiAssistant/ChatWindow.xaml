@@ -9,20 +9,13 @@
         Height="540"
         MinWidth="360"
         MinHeight="460"
-        Background="{DynamicResource WindowChromeBrush}"
+        AllowsTransparency="True"
+        Background="Transparent"
         ResizeMode="CanResize"
         ShowInTaskbar="False"
         Topmost="True"
         WindowStyle="None"
         Tag="True">
-    <shell:WindowChrome.WindowChrome>
-        <shell:WindowChrome CaptionHeight="42"
-                            CornerRadius="8"
-                            GlassFrameThickness="0"
-                            ResizeBorderThickness="6"
-                            UseAeroCaptionButtons="False" />
-    </shell:WindowChrome.WindowChrome>
-
     <Window.Resources>
         <SolidColorBrush x:Key="WindowChromeBrush" Color="#111214" />
         <SolidColorBrush x:Key="ShellBrush" Color="#151618" />

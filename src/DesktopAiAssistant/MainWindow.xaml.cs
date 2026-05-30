@@ -1,6 +1,9 @@
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Threading;
 using DesktopAiAssistant.Models;
 using DesktopAiAssistant.Services;
 
@@ -12,10 +15,16 @@ public partial class MainWindow : Window
     private readonly StartupService _startupService = new();
     private ChatWindow? _chatWindow;
     private Point _mouseDownScreenPoint;
+    private double _dragStartLeft;
+    private double _dragStartTop;
     private DateTimeOffset _lastOpenRequest = DateTimeOffset.MinValue;
     private bool _mouseIsDown;
     private bool _dragged;
     private AppSettings _settings = new();
+    private static readonly IntPtr HwndTopmost = new(-1);
+    private const uint SwpNoSize = 0x0001;
+    private const uint SwpNoMove = 0x0002;
+    private const uint SwpShowWindow = 0x0040;
 
     public MainWindow()
     {
@@ -36,8 +45,10 @@ public partial class MainWindow : Window
         App.Log("Floating ball left down.");
         _dragged = false;
         _mouseIsDown = true;
-        _mouseDownScreenPoint = PointToScreen(e.GetPosition(this));
-        Mouse.Capture(this);
+        _mouseDownScreenPoint = GetScreenPointInDips(e.GetPosition(this));
+        _dragStartLeft = Left;
+        _dragStartTop = Top;
+        FloatingBallRoot.CaptureMouse();
         e.Handled = true;
     }
 
@@ -48,25 +59,19 @@ public partial class MainWindow : Window
             return;
         }
 
-        var currentPoint = PointToScreen(e.GetPosition(this));
-        var movedFarEnough = Math.Abs(currentPoint.X - _mouseDownScreenPoint.X) > 4 ||
-                             Math.Abs(currentPoint.Y - _mouseDownScreenPoint.Y) > 4;
-        if (!movedFarEnough)
+        var currentPoint = GetScreenPointInDips(e.GetPosition(this));
+        var deltaX = currentPoint.X - _mouseDownScreenPoint.X;
+        var deltaY = currentPoint.Y - _mouseDownScreenPoint.Y;
+
+        if (!_dragged && Math.Abs(deltaX) <= 4 && Math.Abs(deltaY) <= 4)
         {
             return;
         }
 
         _dragged = true;
-        try
-        {
-            DragMove();
-            KeepInsideWorkArea();
-            _ = _settingsService.SaveFloatingBallPositionAsync(Left, Top);
-        }
-        catch (InvalidOperationException)
-        {
-            // The mouse button may have been released before DragMove starts.
-        }
+        Left = _dragStartLeft + deltaX;
+        Top = _dragStartTop + deltaY;
+        KeepInsideWorkArea();
 
         e.Handled = true;
     }
@@ -75,10 +80,20 @@ public partial class MainWindow : Window
     {
         App.Log("Floating ball left up.");
         _mouseIsDown = false;
-        Mouse.Capture(null);
-        var upPoint = PointToScreen(e.GetPosition(this));
+        if (FloatingBallRoot.IsMouseCaptured)
+        {
+            FloatingBallRoot.ReleaseMouseCapture();
+        }
+
+        var upPoint = GetScreenPointInDips(e.GetPosition(this));
         var movedFarEnough = Math.Abs(upPoint.X - _mouseDownScreenPoint.X) > 4 ||
                              Math.Abs(upPoint.Y - _mouseDownScreenPoint.Y) > 4;
+
+        if (_dragged || movedFarEnough)
+        {
+            App.Log($"Floating ball dragged to {Left},{Top}.");
+            _ = _settingsService.SaveFloatingBallPositionAsync(Left, Top);
+        }
 
         if (!_dragged && !movedFarEnough)
         {
@@ -246,6 +261,10 @@ public partial class MainWindow : Window
         chatWindow.Topmost = false;
         chatWindow.Topmost = true;
         chatWindow.Focus();
+        BringChatWindowToFront(chatWindow);
+        chatWindow.Dispatcher.BeginInvoke(
+            () => BringChatWindowToFront(chatWindow),
+            DispatcherPriority.ApplicationIdle);
     }
 
     private ChatWindow GetOrCreateChatWindow()
@@ -256,6 +275,7 @@ public partial class MainWindow : Window
         }
 
         _chatWindow = new ChatWindow();
+        _chatWindow.Owner = this;
         _chatWindow.Closed += (_, _) =>
         {
             _chatWindow = null;
@@ -271,20 +291,55 @@ public partial class MainWindow : Window
             return;
         }
 
-        var left = Left + Width + 12;
-        var top = Math.Max(12, Top - 24);
+        var workArea = SystemParameters.WorkArea;
+        var width = double.IsNaN(_chatWindow.Width) || _chatWindow.Width <= 0
+            ? _chatWindow.MinWidth
+            : _chatWindow.Width;
+        var height = double.IsNaN(_chatWindow.Height) || _chatWindow.Height <= 0
+            ? _chatWindow.MinHeight
+            : _chatWindow.Height;
 
-        if (left + _chatWindow.Width > SystemParameters.WorkArea.Right)
-        {
-            left = Math.Max(12, Left - _chatWindow.Width - 12);
-        }
+        var left = workArea.Left + (workArea.Width - width) / 2;
+        var top = workArea.Top + (workArea.Height - height) / 2;
 
-        if (top + _chatWindow.Height > SystemParameters.WorkArea.Bottom)
-        {
-            top = SystemParameters.WorkArea.Bottom - _chatWindow.Height - 12;
-        }
-
-        _chatWindow.Left = left;
-        _chatWindow.Top = top;
+        _chatWindow.Left = Math.Clamp(left, workArea.Left + 12, workArea.Right - width - 12);
+        _chatWindow.Top = Math.Clamp(top, workArea.Top + 12, workArea.Bottom - height - 12);
+        App.Log($"ChatWindow positioned at {_chatWindow.Left},{_chatWindow.Top} size {width}x{height}.");
     }
+
+    private Point GetScreenPointInDips(Point pointInWindow)
+    {
+        var screenPoint = PointToScreen(pointInWindow);
+        var source = PresentationSource.FromVisual(this);
+        return source?.CompositionTarget?.TransformFromDevice.Transform(screenPoint) ?? screenPoint;
+    }
+
+    private static void BringChatWindowToFront(ChatWindow chatWindow)
+    {
+        var handle = new WindowInteropHelper(chatWindow).Handle;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        SetWindowPos(handle, HwndTopmost, 0, 0, 0, 0, SwpNoMove | SwpNoSize | SwpShowWindow);
+        BringWindowToTop(handle);
+        SetForegroundWindow(handle);
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(
+        IntPtr hWnd,
+        IntPtr hWndInsertAfter,
+        int x,
+        int y,
+        int cx,
+        int cy,
+        uint flags);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool BringWindowToTop(IntPtr hWnd);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetForegroundWindow(IntPtr hWnd);
 }
