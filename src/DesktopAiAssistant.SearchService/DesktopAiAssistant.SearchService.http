@@ -1,0 +1,17 @@
+@DesktopAiAssistant.SearchService_HostAddress = http://localhost:5101
+
+GET {{DesktopAiAssistant.SearchService_HostAddress}}/health
+Accept: application/json
+
+###
+
+POST {{DesktopAiAssistant.SearchService_HostAddress}}/api/search
+Content-Type: application/json
+Accept: application/json
+
+{
+  "query": "desktop AI assistant",
+  "maxResults": 5
+}
+
+###

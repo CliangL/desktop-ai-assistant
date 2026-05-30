@@ -1,0 +1,45 @@
+# Build outputs
+bin/
+obj/
+publish/
+artifacts/
+TestResults/
+
+# IDE and editor state
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Local runtime data
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.log
+logs/
+
+# Secrets and local environment overrides
+.env
+.env.*
+!.env.example
+appsettings.*.local.json
+secrets.json
+*.pfx
+*.pem
+*.key
+
+# Generated packages
+*.nupkg
+*.snupkg
+*.zip
+*.7z
+*.rar
+
+# OS metadata
+Thumbs.db
+Desktop.ini
+.DS_Store

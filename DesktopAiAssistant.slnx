@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DesktopAiAssistant.SearchService/DesktopAiAssistant.SearchService.csproj" />
+    <Project Path="src/DesktopAiAssistant/DesktopAiAssistant.csproj" />
+  </Folder>
+</Solution>

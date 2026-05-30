@@ -1,0 +1,410 @@
+<Window x:Class="DesktopAiAssistant.ChatWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:DesktopAiAssistant.Controls"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        xmlns:vm="clr-namespace:DesktopAiAssistant.ViewModels"
+        Title="桌面AI助手"
+        Width="420"
+        Height="540"
+        MinWidth="360"
+        MinHeight="460"
+        Background="{DynamicResource WindowChromeBrush}"
+        ResizeMode="CanResize"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowStyle="None"
+        Tag="True">
+    <shell:WindowChrome.WindowChrome>
+        <shell:WindowChrome CaptionHeight="42"
+                            CornerRadius="8"
+                            GlassFrameThickness="0"
+                            ResizeBorderThickness="6"
+                            UseAeroCaptionButtons="False" />
+    </shell:WindowChrome.WindowChrome>
+
+    <Window.Resources>
+        <SolidColorBrush x:Key="WindowChromeBrush" Color="#111214" />
+        <SolidColorBrush x:Key="ShellBrush" Color="#151618" />
+        <SolidColorBrush x:Key="SidebarBrush" Color="#17181B" />
+        <SolidColorBrush x:Key="CardBrush" Color="#1B1C20" />
+        <SolidColorBrush x:Key="CardAltBrush" Color="#232428" />
+        <SolidColorBrush x:Key="UserBubbleBrush" Color="#24262B" />
+        <SolidColorBrush x:Key="AssistantBubbleBrush" Color="#17181B" />
+        <SolidColorBrush x:Key="BorderQuietBrush" Color="#303238" />
+        <SolidColorBrush x:Key="TextMainBrush" Color="#F4F4F5" />
+        <SolidColorBrush x:Key="TextMutedBrush" Color="#9CA3AF" />
+        <SolidColorBrush x:Key="AccentBrush" Color="#10A37F" />
+
+        <Style x:Key="IconButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="30" />
+            <Setter Property="MinHeight" Value="30" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="Margin" Value="0,3" />
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="Normal" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}" />
+        </Style>
+
+        <Style x:Key="TopIconButtonStyle" TargetType="Button" BasedOn="{StaticResource IconButtonStyle}">
+            <Setter Property="Width" Value="26" />
+            <Setter Property="Height" Value="26" />
+            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="FontSize" Value="13" />
+        </Style>
+
+        <Style x:Key="CompactButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="8,0" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Background" Value="{DynamicResource CardAltBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMainBrush}" />
+        </Style>
+
+        <Style x:Key="CompactComboBoxStyle" TargetType="ComboBox">
+            <Setter Property="MinHeight" Value="28" />
+            <Setter Property="Padding" Value="7,2" />
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextMainBrush}" />
+            <Setter Property="Background" Value="{DynamicResource CardBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderQuietBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+
+        <DataTemplate DataType="{x:Type vm:ChatMessageViewModel}">
+            <Border MaxWidth="318"
+                    Margin="0,4"
+                    Padding="10,8"
+                    CornerRadius="9"
+                    BorderBrush="{DynamicResource BorderQuietBrush}"
+                    BorderThickness="1">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="HorizontalAlignment" Value="Right" />
+                        <Setter Property="Background" Value="{DynamicResource UserBubbleBrush}" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding IsAssistant}" Value="True">
+                                <Setter Property="HorizontalAlignment" Value="Left" />
+                                <Setter Property="Background" Value="{DynamicResource AssistantBubbleBrush}" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
+                <StackPanel>
+                    <controls:MarkdownMessageView Markdown="{Binding Content}"
+                                                  IsAssistant="{Binding IsAssistant}"
+                                                  IsDarkTheme="{Binding RelativeSource={RelativeSource AncestorType=Window}, Path=Tag}" />
+                    <TextBlock Text="{Binding TimeText}"
+                               Margin="0,3,0,0"
+                               HorizontalAlignment="Right"
+                               FontSize="10.5"
+                               Foreground="{DynamicResource TextMutedBrush}" />
+                </StackPanel>
+            </Border>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Border x:Name="ShellBorder"
+            Margin="1"
+            Background="{DynamicResource ShellBrush}"
+            BorderBrush="{DynamicResource BorderQuietBrush}"
+            BorderThickness="1"
+            CornerRadius="8">
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="42" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0"
+                    Background="{DynamicResource SidebarBrush}"
+                    BorderBrush="{DynamicResource BorderQuietBrush}"
+                    BorderThickness="0,0,1,0"
+                    CornerRadius="8,0,0,8">
+                <DockPanel LastChildFill="False">
+                    <Button x:Name="ThemeButton"
+                            DockPanel.Dock="Bottom"
+                            Content="☾"
+                            Style="{StaticResource IconButtonStyle}"
+                            Margin="6,0,6,9"
+                            Click="ThemeButton_Click" />
+
+                    <StackPanel DockPanel.Dock="Top" Margin="6,12,6,0">
+                        <Button x:Name="NewChatButton"
+                                Content="＋"
+                                Style="{StaticResource IconButtonStyle}"
+                                Click="NewChatButton_Click" />
+                        <Button x:Name="HistoryToggleButton"
+                                Content="◷"
+                                Style="{StaticResource IconButtonStyle}"
+                                Click="HistoryToggleButton_Click" />
+                        <Button x:Name="AttachmentButton"
+                                Content="▣"
+                                Style="{StaticResource IconButtonStyle}"
+                                Click="AttachmentButton_Click" />
+                        <Button x:Name="SettingsButton"
+                                Content="⚙"
+                                Style="{StaticResource IconButtonStyle}"
+                                Click="SettingsButton_Click" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Grid Grid.Column="1">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="42" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="126" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Row="0"
+                      Margin="14,0,8,0"
+                      MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="ChatTitleText"
+                                   Text="AI 助手"
+                                   FontSize="14.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextMainBrush}"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="ContextText"
+                                   Text="上下文 0 / 0"
+                                   Margin="0,1,0,0"
+                                   FontSize="10.5"
+                                   Foreground="{DynamicResource TextMutedBrush}" />
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="1"
+                                Orientation="Horizontal"
+                                VerticalAlignment="Center"
+                                Margin="8,0"
+                                shell:WindowChrome.IsHitTestVisibleInChrome="True">
+                        <Border Width="23"
+                                Height="23"
+                                Margin="0,0,6,0"
+                                Background="{DynamicResource CardAltBrush}"
+                                BorderBrush="{DynamicResource BorderQuietBrush}"
+                                BorderThickness="1"
+                                CornerRadius="11.5">
+                            <TextBlock x:Name="ProviderIconText"
+                                       Text="◎"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"
+                                       FontSize="9.8"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentBrush}" />
+                        </Border>
+
+                        <ComboBox x:Name="ProviderBox"
+                                  Width="78"
+                                  Style="{StaticResource CompactComboBoxStyle}"
+                                  SelectionChanged="ProviderBox_SelectionChanged">
+                            <ComboBoxItem Content="OpenAI" IsSelected="True" />
+                            <ComboBoxItem Content="DeepSeek" />
+                            <ComboBoxItem Content="Qwen" />
+                            <ComboBoxItem Content="Custom" />
+                        </ComboBox>
+                        <ComboBox x:Name="ModelBox"
+                                  Width="118"
+                                  Margin="6,0,0,0"
+                                  Style="{StaticResource CompactComboBoxStyle}"
+                                  SelectionChanged="ModelBox_SelectionChanged" />
+                    </StackPanel>
+
+                    <Button x:Name="MinimizeButton"
+                            Grid.Column="2"
+                            Content="—"
+                            Style="{StaticResource TopIconButtonStyle}"
+                            VerticalAlignment="Center"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Click="MinimizeButton_Click" />
+                    <Button x:Name="CloseButton"
+                            Grid.Column="3"
+                            Content="×"
+                            Style="{StaticResource TopIconButtonStyle}"
+                            VerticalAlignment="Center"
+                            shell:WindowChrome.IsHitTestVisibleInChrome="True"
+                            Click="CloseButton_Click" />
+                </Grid>
+
+                <Grid Grid.Row="1">
+                    <ScrollViewer x:Name="MessagesScrollViewer"
+                                  Padding="12,6,12,8"
+                                  VerticalScrollBarVisibility="Auto">
+                        <ItemsControl x:Name="MessagesList" />
+                    </ScrollViewer>
+
+                    <Border x:Name="HistoryPane"
+                            Width="172"
+                            Margin="0,2,0,8"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Stretch"
+                            Background="{DynamicResource CardBrush}"
+                            BorderBrush="{DynamicResource BorderQuietBrush}"
+                            BorderThickness="0,0,1,0"
+                            Visibility="Collapsed">
+                        <DockPanel Margin="10">
+                            <StackPanel DockPanel.Dock="Bottom">
+                                <Button x:Name="RenameChatButton"
+                                        Content="重命名"
+                                        Margin="0,6,0,0"
+                                        Style="{StaticResource CompactButtonStyle}"
+                                        Click="RenameChatButton_Click" />
+                                <Button x:Name="ClearHistoryButton"
+                                        Content="清空"
+                                        Margin="0,6,0,0"
+                                        Style="{StaticResource CompactButtonStyle}"
+                                        Click="ClearHistoryButton_Click" />
+                            </StackPanel>
+
+                            <StackPanel DockPanel.Dock="Top">
+                                <TextBlock x:Name="SubtitleText"
+                                           Text="对话"
+                                           FontSize="11"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextMutedBrush}" />
+                                <TextBox x:Name="SearchBox"
+                                         Margin="0,7,0,8"
+                                         MinHeight="26"
+                                         FontSize="12"
+                                         TextChanged="SearchBox_TextChanged" />
+                            </StackPanel>
+
+                            <ListBox x:Name="ConversationList"
+                                     BorderThickness="0"
+                                     Background="Transparent"
+                                     FontSize="12"
+                                     Foreground="{DynamicResource TextMainBrush}"
+                                     SelectionChanged="ConversationList_SelectionChanged" />
+                        </DockPanel>
+                    </Border>
+                </Grid>
+
+                <Border Grid.Row="2"
+                        Margin="12,0,12,12"
+                        Padding="10,9"
+                        Background="{DynamicResource CardBrush}"
+                        BorderBrush="{DynamicResource BorderQuietBrush}"
+                        BorderThickness="1"
+                        CornerRadius="10">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="*" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <Grid>
+                            <TextBox x:Name="PromptBox"
+                                     AcceptsReturn="True"
+                                     BorderThickness="0"
+                                     Background="Transparent"
+                                     Foreground="{DynamicResource TextMainBrush}"
+                                     CaretBrush="{DynamicResource TextMainBrush}"
+                                     FontSize="13"
+                                     MinHeight="62"
+                                     MaxHeight="62"
+                                     TextWrapping="Wrap"
+                                     VerticalScrollBarVisibility="Auto"
+                                     TextChanged="PromptBox_TextChanged"
+                                     PreviewKeyDown="PromptBox_PreviewKeyDown" />
+                            <TextBlock x:Name="PromptPlaceholder"
+                                       Text="问点什么..."
+                                       Margin="3,1,0,0"
+                                       IsHitTestVisible="False"
+                                       FontSize="13"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
+                        </Grid>
+
+                        <Grid Grid.Row="1" Margin="0,7,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Button x:Name="ComposerAttachmentButton"
+                                    Content="⌘"
+                                    Width="26"
+                                    Height="26"
+                                    MinHeight="26"
+                                    Padding="0"
+                                    FontSize="14"
+                                    Background="Transparent"
+                                    Foreground="{DynamicResource TextMutedBrush}"
+                                    Click="AttachmentButton_Click" />
+
+                            <ItemsControl x:Name="AttachmentList"
+                                          Grid.Column="1"
+                                          Margin="8,0"
+                                          VerticalAlignment="Center">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Border Margin="0,0,5,0"
+                                                Padding="6,3"
+                                                Background="{DynamicResource CardAltBrush}"
+                                                CornerRadius="6">
+                                            <TextBlock Text="{Binding Converter={StaticResource PathToFileNameConverter}}"
+                                                       FontSize="10.8"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       TextTrimming="CharacterEllipsis"
+                                                       MaxWidth="110" />
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+
+                            <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                <Button x:Name="CompressContextButton"
+                                        Content="⇣"
+                                        Width="26"
+                                        Height="26"
+                                        MinHeight="26"
+                                        Padding="0"
+                                        Margin="0,0,6,0"
+                                        FontSize="12"
+                                        Background="{DynamicResource CardAltBrush}"
+                                        Foreground="{DynamicResource TextMutedBrush}"
+                                        Click="CompressContextButton_Click" />
+                                <Button x:Name="RefreshModelsButton"
+                                        Content="↻"
+                                        Width="26"
+                                        Height="26"
+                                        MinHeight="26"
+                                        Padding="0"
+                                        Margin="0,0,6,0"
+                                        FontSize="12"
+                                        Background="{DynamicResource CardAltBrush}"
+                                        Foreground="{DynamicResource TextMutedBrush}"
+                                        Click="RefreshModelsButton_Click" />
+                                <Button x:Name="SendButton"
+                                        Content="↑"
+                                        Width="30"
+                                        Height="30"
+                                        MinHeight="30"
+                                        Padding="0"
+                                        FontSize="15"
+                                        Background="{DynamicResource CardAltBrush}"
+                                        Foreground="{DynamicResource TextMainBrush}"
+                                        Click="SendButton_Click" />
+                            </StackPanel>
+                        </Grid>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+    </Border>
+</Window>
