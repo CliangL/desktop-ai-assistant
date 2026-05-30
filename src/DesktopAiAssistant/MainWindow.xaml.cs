@@ -12,6 +12,7 @@ public partial class MainWindow : Window
     private readonly StartupService _startupService = new();
     private ChatWindow? _chatWindow;
     private Point _mouseDownScreenPoint;
+    private DateTimeOffset _lastOpenRequest = DateTimeOffset.MinValue;
     private bool _mouseIsDown;
     private bool _dragged;
     private AppSettings _settings = new();
@@ -82,7 +83,7 @@ public partial class MainWindow : Window
         if (!_dragged && !movedFarEnough)
         {
             App.Log("Floating ball click detected.");
-            ToggleChatWindow();
+            ShowChatWindow();
         }
 
         e.Handled = true;
@@ -193,27 +194,30 @@ public partial class MainWindow : Window
         return !double.IsNaN(value) && !double.IsInfinity(value) && value > -10000 && value < 10000;
     }
 
-    private void ToggleChatWindow()
-    {
-        var chatWindow = GetOrCreateChatWindow();
-
-        if (chatWindow.IsVisible)
-        {
-            chatWindow.Hide();
-            return;
-        }
-
-        ShowChatWindow();
-    }
-
     private void ShowChatWindow()
     {
         var chatWindow = GetOrCreateChatWindow();
-        PositionChatWindow();
+        var now = DateTimeOffset.UtcNow;
+        if (chatWindow.IsVisible && now - _lastOpenRequest < TimeSpan.FromMilliseconds(350))
+        {
+            FocusChatWindow(chatWindow);
+            return;
+        }
+
+        _lastOpenRequest = now;
+        if (!chatWindow.IsVisible)
+        {
+            PositionChatWindow();
+        }
+
         try
         {
-            chatWindow.Show();
-            chatWindow.Activate();
+            if (!chatWindow.IsVisible)
+            {
+                chatWindow.Show();
+            }
+
+            FocusChatWindow(chatWindow);
             App.Log("ChatWindow shown.");
         }
         catch (InvalidOperationException ex)
@@ -223,9 +227,25 @@ public partial class MainWindow : Window
             chatWindow = GetOrCreateChatWindow();
             PositionChatWindow();
             chatWindow.Show();
-            chatWindow.Activate();
+            FocusChatWindow(chatWindow);
             App.Log("ChatWindow recreated and shown.");
         }
+    }
+
+    private static void FocusChatWindow(ChatWindow chatWindow)
+    {
+        if (chatWindow.WindowState == WindowState.Minimized)
+        {
+            chatWindow.WindowState = WindowState.Normal;
+        }
+
+        chatWindow.Show();
+        chatWindow.Activate();
+
+        // Re-apply Topmost to reliably bring the borderless window above other apps.
+        chatWindow.Topmost = false;
+        chatWindow.Topmost = true;
+        chatWindow.Focus();
     }
 
     private ChatWindow GetOrCreateChatWindow()
