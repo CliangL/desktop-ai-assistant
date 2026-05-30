@@ -1,0 +1,44 @@
+<Window x:Class="DesktopAiAssistant.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="设置"
+        Width="460"
+        Height="560"
+        MinWidth="420"
+        MinHeight="520"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="CanResize"
+        Background="{StaticResource PanelBrush}">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Margin="18">
+            <TextBlock x:Name="HeaderText" Text="模型与应用设置" FontSize="18" FontWeight="Bold" Foreground="{StaticResource TextBrush}" />
+            <TextBlock x:Name="HintText" Text="API Key 只保存在当前电脑，并使用 Windows 本机加密。" Margin="0,4,0,16" Foreground="{StaticResource MutedTextBrush}" TextWrapping="Wrap" />
+
+            <TextBlock x:Name="OpenAiLabel" Text="OpenAI API Key" FontWeight="SemiBold" />
+            <PasswordBox x:Name="OpenAiKeyBox" Margin="0,6,0,12" Padding="10,8" />
+
+            <TextBlock x:Name="DeepSeekLabel" Text="DeepSeek API Key" FontWeight="SemiBold" />
+            <PasswordBox x:Name="DeepSeekKeyBox" Margin="0,6,0,12" Padding="10,8" />
+
+            <TextBlock x:Name="QwenLabel" Text="Qwen / 阿里百炼 API Key" FontWeight="SemiBold" />
+            <PasswordBox x:Name="QwenKeyBox" Margin="0,6,0,12" Padding="10,8" />
+
+            <TextBlock x:Name="CustomBaseUrlLabel" Text="自定义 OpenAI-compatible Base URL" FontWeight="SemiBold" />
+            <TextBox x:Name="CustomBaseUrlBox" Margin="0,6,0,12" />
+
+            <TextBlock x:Name="CustomKeyLabel" Text="自定义接口 API Key" FontWeight="SemiBold" />
+            <PasswordBox x:Name="CustomKeyBox" Margin="0,6,0,12" Padding="10,8" />
+
+            <TextBlock x:Name="SearchServiceLabel" Text="联网搜索服务地址" FontWeight="SemiBold" />
+            <TextBox x:Name="SearchServiceUrlBox" Margin="0,6,0,12" />
+
+            <CheckBox x:Name="WebSearchBox" Content="默认启用联网搜索" Margin="0,0,0,12" />
+            <CheckBox x:Name="StartupBox" Content="开机自启动" Margin="0,0,0,18" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button x:Name="CancelButton" Content="取消" Width="74" Style="{StaticResource GhostButtonStyle}" Click="CancelButton_Click" />
+                <Button x:Name="SaveButton" Content="保存" Width="74" Margin="8,0,0,0" Click="SaveButton_Click" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Window>
