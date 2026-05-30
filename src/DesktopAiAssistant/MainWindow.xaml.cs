@@ -32,9 +32,11 @@ public partial class MainWindow : Window
 
     private void FloatingBall_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
+        App.Log("Floating ball left down.");
         _dragged = false;
         _mouseIsDown = true;
         _mouseDownScreenPoint = PointToScreen(e.GetPosition(this));
+        Mouse.Capture(this);
         e.Handled = true;
     }
 
@@ -70,13 +72,16 @@ public partial class MainWindow : Window
 
     private void FloatingBall_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
+        App.Log("Floating ball left up.");
         _mouseIsDown = false;
+        Mouse.Capture(null);
         var upPoint = PointToScreen(e.GetPosition(this));
         var movedFarEnough = Math.Abs(upPoint.X - _mouseDownScreenPoint.X) > 4 ||
                              Math.Abs(upPoint.Y - _mouseDownScreenPoint.Y) > 4;
 
         if (!_dragged && !movedFarEnough)
         {
+            App.Log("Floating ball click detected.");
             ToggleChatWindow();
         }
 
@@ -190,11 +195,11 @@ public partial class MainWindow : Window
 
     private void ToggleChatWindow()
     {
-        _chatWindow ??= new ChatWindow();
+        var chatWindow = GetOrCreateChatWindow();
 
-        if (_chatWindow.IsVisible)
+        if (chatWindow.IsVisible)
         {
-            _chatWindow.Hide();
+            chatWindow.Hide();
             return;
         }
 
@@ -203,11 +208,40 @@ public partial class MainWindow : Window
 
     private void ShowChatWindow()
     {
-        _chatWindow ??= new ChatWindow();
+        var chatWindow = GetOrCreateChatWindow();
         PositionChatWindow();
-        _chatWindow.Show();
-        _chatWindow.Activate();
-        App.Log("ChatWindow shown.");
+        try
+        {
+            chatWindow.Show();
+            chatWindow.Activate();
+            App.Log("ChatWindow shown.");
+        }
+        catch (InvalidOperationException ex)
+        {
+            App.Log("ChatWindow instance was not reusable, recreating: " + ex.Message);
+            _chatWindow = null;
+            chatWindow = GetOrCreateChatWindow();
+            PositionChatWindow();
+            chatWindow.Show();
+            chatWindow.Activate();
+            App.Log("ChatWindow recreated and shown.");
+        }
+    }
+
+    private ChatWindow GetOrCreateChatWindow()
+    {
+        if (_chatWindow is not null)
+        {
+            return _chatWindow;
+        }
+
+        _chatWindow = new ChatWindow();
+        _chatWindow.Closed += (_, _) =>
+        {
+            _chatWindow = null;
+            App.Log("ChatWindow closed and released.");
+        };
+        return _chatWindow;
     }
 
     private void PositionChatWindow()

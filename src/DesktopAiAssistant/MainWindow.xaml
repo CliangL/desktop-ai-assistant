@@ -11,11 +11,13 @@
         Topmost="True"
         WindowStartupLocation="Manual"
         WindowStyle="None"
-        MouseLeftButtonDown="FloatingBall_MouseLeftButtonDown"
-        MouseMove="FloatingBall_MouseMove"
-        MouseLeftButtonUp="FloatingBall_MouseLeftButtonUp"
-        MouseRightButtonUp="FloatingBall_MouseRightButtonUp">
-    <Grid Background="#01000000" Cursor="Hand">
+        PreviewMouseLeftButtonDown="FloatingBall_MouseLeftButtonDown"
+        PreviewMouseMove="FloatingBall_MouseMove"
+        PreviewMouseLeftButtonUp="FloatingBall_MouseLeftButtonUp"
+        PreviewMouseRightButtonUp="FloatingBall_MouseRightButtonUp">
+    <Grid x:Name="FloatingBallRoot"
+          Background="#01000000"
+          Cursor="Hand">
         <Ellipse Width="56"
                  Height="56"
                  HorizontalAlignment="Center"
