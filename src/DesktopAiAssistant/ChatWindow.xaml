@@ -60,10 +60,30 @@
             <Setter Property="MinHeight" Value="28" />
             <Setter Property="Padding" Value="7,2" />
             <Setter Property="FontSize" Value="12" />
-            <Setter Property="Foreground" Value="{DynamicResource TextMainBrush}" />
+            <Setter Property="Foreground" Value="#111827" />
+            <Setter Property="TextElement.Foreground" Value="#111827" />
             <Setter Property="Background" Value="{DynamicResource CardBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource BorderQuietBrush}" />
             <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="ItemContainerStyle">
+                <Setter.Value>
+                    <Style TargetType="{x:Type ComboBoxItem}">
+                        <Setter Property="Foreground" Value="#111827" />
+                        <Setter Property="Background" Value="#FFFFFF" />
+                        <Setter Property="Padding" Value="7,4" />
+                    </Style>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ResizeThumbStyle" TargetType="{x:Type Thumb}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Thumb}">
+                        <Border Background="#01000000" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
         </Style>
 
         <DataTemplate DataType="{x:Type vm:ChatMessageViewModel}">
@@ -99,12 +119,13 @@
         </DataTemplate>
     </Window.Resources>
 
-    <Border x:Name="ShellBorder"
-            Margin="1"
-            Background="{DynamicResource ShellBrush}"
-            BorderBrush="{DynamicResource BorderQuietBrush}"
-            BorderThickness="1"
-            CornerRadius="8">
+    <Grid>
+        <Border x:Name="ShellBorder"
+                Margin="1"
+                Background="{DynamicResource ShellBrush}"
+                BorderBrush="{DynamicResource BorderQuietBrush}"
+                BorderThickness="1"
+                CornerRadius="8">
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="42" />
@@ -154,7 +175,9 @@
 
                 <Grid Grid.Row="0"
                       Margin="14,0,8,0"
-                      MouseLeftButtonDown="Header_MouseLeftButtonDown">
+                      MouseLeftButtonDown="Header_MouseLeftButtonDown"
+                      MouseMove="Header_MouseMove"
+                      MouseLeftButtonUp="Header_MouseLeftButtonUp">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -210,7 +233,15 @@
                                   Width="118"
                                   Margin="6,0,0,0"
                                   Style="{StaticResource CompactComboBoxStyle}"
-                                  SelectionChanged="ModelBox_SelectionChanged" />
+                                  SelectionChanged="ModelBox_SelectionChanged">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}"
+                                               Foreground="#111827"
+                                               TextTrimming="CharacterEllipsis" />
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
                     </StackPanel>
 
                     <Button x:Name="MinimizeButton"
@@ -296,6 +327,14 @@
                         </Grid.RowDefinitions>
 
                         <Grid>
+                            <TextBlock x:Name="PromptPlaceholder"
+                                       Text="问点什么"
+                                       Margin="0"
+                                       VerticalAlignment="Top"
+                                       Panel.ZIndex="0"
+                                       IsHitTestVisible="False"
+                                       FontSize="13"
+                                       Foreground="{DynamicResource TextMutedBrush}" />
                             <TextBox x:Name="PromptBox"
                                      AcceptsReturn="True"
                                      BorderThickness="0"
@@ -303,18 +342,17 @@
                                      Foreground="{DynamicResource TextMainBrush}"
                                      CaretBrush="{DynamicResource TextMainBrush}"
                                      FontSize="13"
+                                     Padding="0"
                                      MinHeight="62"
                                      MaxHeight="62"
                                      TextWrapping="Wrap"
+                                     VerticalContentAlignment="Top"
                                      VerticalScrollBarVisibility="Auto"
+                                     Panel.ZIndex="1"
                                      TextChanged="PromptBox_TextChanged"
+                                     GotKeyboardFocus="PromptBox_FocusChanged"
+                                     LostKeyboardFocus="PromptBox_FocusChanged"
                                      PreviewKeyDown="PromptBox_PreviewKeyDown" />
-                            <TextBlock x:Name="PromptPlaceholder"
-                                       Text="问点什么..."
-                                       Margin="3,1,0,0"
-                                       IsHitTestVisible="False"
-                                       FontSize="13"
-                                       Foreground="{DynamicResource TextMutedBrush}" />
                         </Grid>
 
                         <Grid Grid.Row="1" Margin="0,7,0,0">
@@ -399,5 +437,55 @@
                 </Border>
             </Grid>
         </Grid>
-    </Border>
+        </Border>
+
+        <Thumb Width="7"
+               HorizontalAlignment="Left"
+               Cursor="SizeWE"
+               Style="{StaticResource ResizeThumbStyle}"
+               DragDelta="ResizeLeft_DragDelta" />
+        <Thumb Width="7"
+               HorizontalAlignment="Right"
+               Cursor="SizeWE"
+               Style="{StaticResource ResizeThumbStyle}"
+               DragDelta="ResizeRight_DragDelta" />
+        <Thumb Height="7"
+               VerticalAlignment="Top"
+               Cursor="SizeNS"
+               Style="{StaticResource ResizeThumbStyle}"
+               DragDelta="ResizeTop_DragDelta" />
+        <Thumb Height="7"
+               VerticalAlignment="Bottom"
+               Cursor="SizeNS"
+               Style="{StaticResource ResizeThumbStyle}"
+               DragDelta="ResizeBottom_DragDelta" />
+        <Thumb Width="18"
+               Height="18"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Top"
+               Cursor="SizeNWSE"
+               Style="{StaticResource ResizeThumbStyle}"
+               DragDelta="ResizeTopLeft_DragDelta" />
+        <Thumb Width="18"
+               Height="18"
+               HorizontalAlignment="Right"
+               VerticalAlignment="Top"
+               Cursor="SizeNESW"
+               Style="{StaticResource ResizeThumbStyle}"
+               DragDelta="ResizeTopRight_DragDelta" />
+        <Thumb Width="18"
+               Height="18"
+               HorizontalAlignment="Left"
+               VerticalAlignment="Bottom"
+               Cursor="SizeNESW"
+               Style="{StaticResource ResizeThumbStyle}"
+               DragDelta="ResizeBottomLeft_DragDelta" />
+        <Thumb Width="18"
+               Height="18"
+               HorizontalAlignment="Right"
+               VerticalAlignment="Bottom"
+               Cursor="SizeNWSE"
+               Style="{StaticResource ResizeThumbStyle}"
+               DragDelta="ResizeBottomRight_DragDelta" />
+    </Grid>
 </Window>

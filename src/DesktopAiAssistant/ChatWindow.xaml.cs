@@ -34,6 +34,10 @@ public partial class ChatWindow : Window
     private bool _isDarkTheme = true;
     private bool _isLoading;
     private int _contextLimit = DefaultContextLimit;
+    private Point _windowDragStartScreenPoint;
+    private double _windowDragStartLeft;
+    private double _windowDragStartTop;
+    private bool _isWindowDragging;
 
     public ChatWindow()
     {
@@ -266,7 +270,7 @@ public partial class ChatWindow : Window
 
     private async Task<WebSearchResponse?> MaybeSearchAsync(string prompt)
     {
-        if (string.IsNullOrWhiteSpace(prompt))
+        if (!_settings.WebSearchEnabled || string.IsNullOrWhiteSpace(prompt))
         {
             return null;
         }
@@ -395,14 +399,41 @@ public partial class ChatWindow : Window
             return;
         }
 
-        try
+        _isWindowDragging = true;
+        _windowDragStartScreenPoint = GetScreenPointInDips(e.GetPosition(this));
+        _windowDragStartLeft = Left;
+        _windowDragStartTop = Top;
+
+        if (sender is UIElement element)
         {
-            DragMove();
+            element.CaptureMouse();
         }
-        catch (InvalidOperationException)
+
+        e.Handled = true;
+    }
+
+    private void Header_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_isWindowDragging || e.LeftButton != MouseButtonState.Pressed)
         {
-            // The pointer can be released before WPF starts the drag operation.
+            return;
         }
+
+        var currentPoint = GetScreenPointInDips(e.GetPosition(this));
+        Left = _windowDragStartLeft + currentPoint.X - _windowDragStartScreenPoint.X;
+        Top = _windowDragStartTop + currentPoint.Y - _windowDragStartScreenPoint.Y;
+        e.Handled = true;
+    }
+
+    private void Header_MouseLeftButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _isWindowDragging = false;
+        if (sender is UIElement element && element.IsMouseCaptured)
+        {
+            element.ReleaseMouseCapture();
+        }
+
+        e.Handled = true;
     }
 
     private static bool HasInteractiveAncestor(DependencyObject? source)
@@ -418,6 +449,85 @@ public partial class ChatWindow : Window
         }
 
         return false;
+    }
+
+    private Point GetScreenPointInDips(Point pointInWindow)
+    {
+        var screenPoint = PointToScreen(pointInWindow);
+        var source = PresentationSource.FromVisual(this);
+        return source?.CompositionTarget?.TransformFromDevice.Transform(screenPoint) ?? screenPoint;
+    }
+
+    private void ResizeLeft_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        ResizeFromLeft(e.HorizontalChange);
+    }
+
+    private void ResizeRight_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        ResizeFromRight(e.HorizontalChange);
+    }
+
+    private void ResizeTop_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        ResizeFromTop(e.VerticalChange);
+    }
+
+    private void ResizeBottom_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        ResizeFromBottom(e.VerticalChange);
+    }
+
+    private void ResizeTopLeft_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        ResizeFromLeft(e.HorizontalChange);
+        ResizeFromTop(e.VerticalChange);
+    }
+
+    private void ResizeTopRight_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        ResizeFromRight(e.HorizontalChange);
+        ResizeFromTop(e.VerticalChange);
+    }
+
+    private void ResizeBottomLeft_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        ResizeFromLeft(e.HorizontalChange);
+        ResizeFromBottom(e.VerticalChange);
+    }
+
+    private void ResizeBottomRight_DragDelta(object sender, DragDeltaEventArgs e)
+    {
+        ResizeFromRight(e.HorizontalChange);
+        ResizeFromBottom(e.VerticalChange);
+    }
+
+    private void ResizeFromLeft(double horizontalChange)
+    {
+        var currentWidth = ActualWidth > 0 ? ActualWidth : Width;
+        var newWidth = Math.Max(MinWidth, currentWidth - horizontalChange);
+        Left += currentWidth - newWidth;
+        Width = newWidth;
+    }
+
+    private void ResizeFromRight(double horizontalChange)
+    {
+        var currentWidth = ActualWidth > 0 ? ActualWidth : Width;
+        Width = Math.Max(MinWidth, currentWidth + horizontalChange);
+    }
+
+    private void ResizeFromTop(double verticalChange)
+    {
+        var currentHeight = ActualHeight > 0 ? ActualHeight : Height;
+        var newHeight = Math.Max(MinHeight, currentHeight - verticalChange);
+        Top += currentHeight - newHeight;
+        Height = newHeight;
+    }
+
+    private void ResizeFromBottom(double verticalChange)
+    {
+        var currentHeight = ActualHeight > 0 ? ActualHeight : Height;
+        Height = Math.Max(MinHeight, currentHeight + verticalChange);
     }
 
     private void MinimizeButton_Click(object sender, RoutedEventArgs e)
@@ -621,6 +731,11 @@ public partial class ChatWindow : Window
         UpdatePromptPlaceholder();
     }
 
+    private void PromptBox_FocusChanged(object sender, RoutedEventArgs e)
+    {
+        UpdatePromptPlaceholder();
+    }
+
     private async void CompressContextButton_Click(object sender, RoutedEventArgs e)
     {
         CompressContextInView();
@@ -736,7 +851,7 @@ public partial class ChatWindow : Window
         ClearHistoryButton.Content = _isEnglish ? "Clear" : "清空记录";
         SendButton.ToolTip = _isEnglish ? "Send" : "发送";
         SearchBox.Text = _isEnglish ? "Search" : "搜索";
-        PromptPlaceholder.Text = _isEnglish ? "Ask anything..." : "问点什么...";
+        PromptPlaceholder.Text = _isEnglish ? "Ask anything" : "问点什么";
         UpdateChatTitle();
         UpdateContextMeter();
         ApplyTheme();
@@ -802,7 +917,7 @@ public partial class ChatWindow : Window
             return;
         }
 
-        PromptPlaceholder.Visibility = string.IsNullOrWhiteSpace(PromptBox.Text)
+        PromptPlaceholder.Visibility = string.IsNullOrEmpty(PromptBox.Text) && !PromptBox.IsKeyboardFocusWithin
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
